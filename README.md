@@ -45,3 +45,9 @@ TEST y PROD requieren bases, usuarios y secretos distintos. Antes de usar EC2 qu
 ## Interfaz
 
 La sesión se mantiene solo en memoria. El administrador dispone de usuarios, catálogos y equipos; el almacenista consulta inventario y catálogos y puede trasladar equipos. El dashboard cuenta equipos por categoría y laboratorio a partir de los datos del API.
+
+## Pipeline
+
+`Jenkinsfile` ejecuta Maven, instalación reproducible, lint, pruebas y build del cliente; valida Compose y construye imágenes etiquetadas con ambiente y SHA. Solo contempla despliegue desde los jobs confiables de las ramas `test` y `prod`, nunca desde PR. Se proponen los IDs de credenciales de archivo `inventlab-test-env` e `inventlab-prod-env` y la variable del job `INVENTLAB_SMOKE_URL` con URL HTTPS del ambiente; infraestructura debe configurarlos y validarlos. No se han ejecutado los jobs, webhooks ni despliegues en Jenkins o EC2.
+
+Antes de habilitar los jobs, comprobar aislamiento de credenciales, redes, bases y URL por ambiente, y que el Jenkinsfile de PR no pueda acceder a credenciales de despliegue. Ante una recuperación, seleccionar explícitamente una imagen de un SHA conocido; las migraciones no se revierten automáticamente.

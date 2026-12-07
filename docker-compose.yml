@@ -1,5 +1,6 @@
 services:
   web:
+    image: inventlab-${APP_ENV:?required}-web:${IMAGE_TAG:-local}
     build:
       context: ./client
       args:
@@ -11,6 +12,7 @@ services:
         aliases:
           - inventlab-${APP_ENV:?required}-web
   api:
+    image: inventlab-${APP_ENV:?required}-api:${IMAGE_TAG:-local}
     build:
       context: ./service
     restart: unless-stopped
