@@ -28,9 +28,14 @@ pipeline {
         stage('Validate and build') {
             steps {
                 sh '''
+                    set +x
                     set -eu
-                    docker compose -p "inventlab-$APP_ENV" --env-file .env.example config --quiet
-                    docker compose -p "inventlab-$APP_ENV" --env-file .env.example build
+                    export DB_PASSWORD="$(openssl rand -hex 24)"
+                    export JWT_SECRET="$(openssl rand -hex 32)"
+                    export PRESTALAB_INTEGRATION_KEY="$(openssl rand -hex 32)"
+                    export SOPORTELAB_INTEGRATION_KEY="$(openssl rand -hex 32)"
+                    docker compose -p "inventlab-$APP_ENV" --env-file ".env.$APP_ENV.example" config --format json | python3 scripts/validate-compose.py "$APP_ENV"
+                    docker compose -p "inventlab-$APP_ENV" --env-file ".env.$APP_ENV.example" build
                 '''
             }
         }
@@ -40,14 +45,15 @@ pipeline {
             }
             steps {
                 script {
-                    if (!env.INVENTLAB_SMOKE_URL?.startsWith('https://')) {
-                        error('Configure an HTTPS INVENTLAB_SMOKE_URL on the trusted job before deployment')
+                    def expectedSmokeUrl = env.APP_ENV == 'test' ? 'https://labconnect-10c.duckdns.org/test/inventario/' : 'https://labconnect-10c.duckdns.org/inventario/'
+                    if (env.INVENTLAB_SMOKE_URL != expectedSmokeUrl) {
+                        error('Configure INVENTLAB_SMOKE_URL for the selected environment before deployment')
                     }
                     withCredentials([file(credentialsId: "inventlab-${env.APP_ENV}-env", variable: 'ENV_FILE')]) {
                         sh '''
                             set +x
                             set -eu
-                            docker compose -p "inventlab-$APP_ENV" --env-file "$ENV_FILE" config --quiet
+                            docker compose -p "inventlab-$APP_ENV" --env-file "$ENV_FILE" config --format json | python3 scripts/validate-compose.py "$APP_ENV"
                             docker compose -p "inventlab-$APP_ENV" --env-file "$ENV_FILE" build
                             docker compose -p "inventlab-$APP_ENV" --env-file "$ENV_FILE" up -d --no-build --wait
                             curl --silent --show-error --fail --max-time 10 --retry 5 "$INVENTLAB_SMOKE_URL" >/dev/null

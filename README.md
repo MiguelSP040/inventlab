@@ -48,7 +48,7 @@ La sesión se mantiene solo en memoria. El administrador dispone de usuarios, ca
 
 ## Pipeline
 
-`Jenkinsfile` ejecuta Maven, instalación reproducible, lint, pruebas y build del cliente; valida Compose y construye imágenes etiquetadas con ambiente y SHA. Solo contempla despliegue desde los jobs confiables de las ramas `test` y `prod`, nunca desde PR. Se proponen los IDs de credenciales de archivo `inventlab-test-env` e `inventlab-prod-env` y la variable del job `INVENTLAB_SMOKE_URL` con URL HTTPS del ambiente; infraestructura debe configurarlos y validarlos. No se han ejecutado los jobs, webhooks ni despliegues en Jenkins o EC2.
+`Jenkinsfile` ejecuta Maven, instalación reproducible, lint, pruebas y build del cliente; valida Compose y construye imágenes etiquetadas con ambiente y SHA. Solo contempla despliegue desde los jobs confiables de las ramas `test` y `prod`, nunca desde PR. Se proponen los IDs de credenciales de archivo `inventlab-test-env` e `inventlab-prod-env` y la variable del job `INVENTLAB_SMOKE_URL` con la URL HTTPS del frontend del ambiente; infraestructura debe configurarlos y validarlos. El pipeline valida redes, alias, rutas, base y usuario antes de construir o desplegar; no imprime las claves. No se han ejecutado los jobs, webhooks ni despliegues en Jenkins o EC2.
 
 Antes de habilitar los jobs, comprobar aislamiento de credenciales, redes, bases y URL por ambiente, y que el Jenkinsfile de PR no pueda acceder a credenciales de despliegue. Ante una recuperación, seleccionar explícitamente una imagen de un SHA conocido; las migraciones no se revierten automáticamente.
 
