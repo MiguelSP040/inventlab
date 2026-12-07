@@ -6,6 +6,8 @@ db_password="$(openssl rand -hex 24)"
 root_password="$(openssl rand -hex 24)"
 admin_password="$(openssl rand -hex 18)"
 jwt_secret="$(openssl rand -hex 32)"
+prestalab_key="$(openssl rand -hex 32)"
+soportelab_key="$(openssl rand -hex 32)"
 api_pid=''
 cleanup() {
     if [ -n "$api_pid" ]; then kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true; fi
@@ -19,9 +21,9 @@ for i in $(seq 1 60); do
 done
 db_port="$(docker port "$db_name" 3306/tcp | sed 's/.*://')"
 api_port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
-DB_URL="jdbc:mysql://127.0.0.1:${db_port}/inventlab" DB_USER=inventlab DB_PASSWORD="$db_password" JWT_SECRET="$jwt_secret" JWT_ISSUER=inventlab-test JWT_AUDIENCE=inventlab-test BOOTSTRAP_ADMIN_USERNAME=testadmin BOOTSTRAP_ADMIN_PASSWORD="$admin_password" java -jar target/inventlab-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port="$api_port" >/dev/null 2>&1 &
+DB_URL="jdbc:mysql://127.0.0.1:${db_port}/inventlab" DB_USER=inventlab DB_PASSWORD="$db_password" JWT_SECRET="$jwt_secret" JWT_ISSUER=inventlab-test JWT_AUDIENCE=inventlab-test PRESTALAB_INTEGRATION_KEY="$prestalab_key" SOPORTELAB_INTEGRATION_KEY="$soportelab_key" BOOTSTRAP_ADMIN_USERNAME=testadmin BOOTSTRAP_ADMIN_PASSWORD="$admin_password" java -jar target/inventlab-0.1.0-SNAPSHOT.jar --server.address=127.0.0.1 --server.port="$api_port" >/dev/null 2>&1 &
 api_pid=$!
-INVENTLAB_TEST_PASSWORD="$admin_password" INVENTLAB_TEST_PORT="$api_port" python3 - <<'PY'
+INVENTLAB_TEST_PASSWORD="$admin_password" INVENTLAB_TEST_PORT="$api_port" INVENTLAB_TEST_PRESTALAB="$prestalab_key" INVENTLAB_TEST_SOPORTELAB="$soportelab_key" python3 - <<'PY'
 import json
 import os
 import time
@@ -31,10 +33,12 @@ import urllib.request
 base = 'http://127.0.0.1:' + os.environ['INVENTLAB_TEST_PORT'] + '/api/v1'
 password = os.environ['INVENTLAB_TEST_PASSWORD']
 
-def call(path, data=None, token=None, method=None):
+def call(path, data=None, token=None, method=None, integration_key=None):
     headers = {'Content-Type': 'application/json'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
+    if integration_key:
+        headers['X-Integration-Key'] = integration_key
     request = urllib.request.Request(base + path, data=json.dumps(data).encode() if data is not None else None, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=3) as response:
@@ -74,6 +78,16 @@ assert call('/equipment', payload, operator_token)[0] == 403
 status, equipment = call('/equipment', payload, admin)
 assert status == 201 and equipment['status'] == 'AVAILABLE'
 assert call('/equipment', payload, admin)[0] == 409
+internal = '/integrations/equipment'
+assert call(internal)[0] == 401
+assert call(internal, integration_key='wrong')[0] == 401
+assert call(internal, token=admin)[0] == 401
+for key in (os.environ['INVENTLAB_TEST_PRESTALAB'], os.environ['INVENTLAB_TEST_SOPORTELAB']):
+    status, record = call(internal + '/' + str(equipment['id']), integration_key=key)
+    assert status == 200 and record == {'id': equipment['id'], 'code': 'EQ-001', 'name': 'Multímetro', 'category': 'Electrónica', 'laboratory': 'Laboratorio A', 'status': 'AVAILABLE'}
+    assert call(internal + '?status=AVAILABLE', integration_key=key)[0] == 200
+    assert call(internal + '/999999', integration_key=key)[0] == 404
+    assert call(internal + '?status=INVALID', integration_key=key)[0] == 400
 item = '/equipment/' + str(equipment['id'])
 status, moved = call(item + '/location', {'laboratoryId': destination['id']}, operator_token, 'PATCH')
 assert status == 200 and moved['laboratoryId'] == destination['id']

@@ -2,7 +2,7 @@
 
 InventLab es la aplicación de inventario de laboratorios del ecosistema LabConnect. Administrará equipos, categorías y laboratorios con almacenamiento y usuarios propios.
 
-El repositorio se encuentra en preparación. La integración de lectura de nivel A y la sincronización de estados de nivel B todavía no están implementadas.
+El servicio ofrece la API interna de lectura de nivel A. La sincronización de estados de nivel B no está implementada; la integración real con los consumidores está pendiente de verificación.
 
 ## Flujo de ramas
 
@@ -12,7 +12,7 @@ Las ramas locales se crean desde el commit inicial. Su publicación, protección
 
 ## Preparación local
 
-Se requieren Java 21, Maven, Node.js compatible con Vite y MySQL 8. Configurar `DB_URL`, `DB_USER` y `DB_PASSWORD` para una base local y un usuario sin privilegios de administrador. En `service/`, ejecutar `mvn verify`, `./test-mysql.sh` para pruebas aisladas con Docker, Python 3 y OpenSSL, y `mvn spring-boot:run`. En `client/`, ejecutar `npm ci`, `npm run lint`, `npm test`, `npm run build` y `npm run dev`. El servidor Vite reenvía `/api` al backend local en el puerto 8080.
+Se requieren Java 21, Maven, Node.js compatible con Vite y MySQL 8. Configurar `DB_URL`, `DB_USER` y `DB_PASSWORD` para una base local y un usuario sin privilegios de administrador, además de ambas claves de integración distintas y de alta entropía. En `service/`, ejecutar `mvn verify`, `./test-mysql.sh` para pruebas aisladas con Docker, Python 3 y OpenSSL, y `mvn spring-boot:run`. En `client/`, ejecutar `npm ci`, `npm run lint`, `npm test`, `npm run build` y `npm run dev`. El servidor Vite reenvía `/api` al backend local en el puerto 8080.
 
 El backend ofrece autenticación y administración de categorías, laboratorios y equipos. La configuración de contenedores y la verificación en EC2 están pendientes.
 
@@ -51,3 +51,7 @@ La sesión se mantiene solo en memoria. El administrador dispone de usuarios, ca
 `Jenkinsfile` ejecuta Maven, instalación reproducible, lint, pruebas y build del cliente; valida Compose y construye imágenes etiquetadas con ambiente y SHA. Solo contempla despliegue desde los jobs confiables de las ramas `test` y `prod`, nunca desde PR. Se proponen los IDs de credenciales de archivo `inventlab-test-env` e `inventlab-prod-env` y la variable del job `INVENTLAB_SMOKE_URL` con URL HTTPS del ambiente; infraestructura debe configurarlos y validarlos. No se han ejecutado los jobs, webhooks ni despliegues en Jenkins o EC2.
 
 Antes de habilitar los jobs, comprobar aislamiento de credenciales, redes, bases y URL por ambiente, y que el Jenkinsfile de PR no pueda acceder a credenciales de despliegue. Ante una recuperación, seleccionar explícitamente una imagen de un SHA conocido; las migraciones no se revierten automáticamente.
+
+## API interna de integración
+
+`GET /api/v1/integrations/equipment` admite el filtro opcional `status`; `GET /api/v1/integrations/equipment/{id}` devuelve la ficha o 404. Ambos requieren `X-Integration-Key` con la clave de PrestaLab o SoporteLab. Configurar `PRESTALAB_INTEGRATION_KEY` y `SOPORTELAB_INTEGRATION_KEY` con valores distintos por consumidor y ambiente. El proxy público debe bloquear estas rutas. La lectura de nivel A no sincroniza estados ni garantiza exclusión global.

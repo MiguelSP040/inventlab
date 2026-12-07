@@ -26,7 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:inventlab;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa", "spring.datasource.password=",
         "security.jwt.secret=test-only-secret-with-at-least-32-bytes",
-        "security.jwt.issuer=inventlab-test", "security.jwt.audience=inventlab-test"
+        "security.jwt.issuer=inventlab-test", "security.jwt.audience=inventlab-test",
+        "security.integration.prestalab-key=test-prestalab-key", "security.integration.soportelab-key=test-soportelab-key"
 })
 @AutoConfigureMockMvc
 class SecurityConfigTest {
@@ -226,6 +227,53 @@ class SecurityConfigTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
         mvc.perform(patch("/api/v1/users/" + adminId + "/status").header("Authorization", "Bearer " + admin)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void integrationKeysExposeOnlyContractedReadEndpoints() throws Exception {
+        String admin = loginToken("admin");
+        String category = mvc.perform(post("/api/v1/categories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Integration category\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String laboratory = mvc.perform(post("/api/v1/laboratories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Integration lab\",\"location\":\"A\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long categoryId = json.readTree(category).get("id").asLong();
+        long labId = json.readTree(laboratory).get("id").asLong();
+        String payload = json.writeValueAsString(java.util.Map.of("code", "INT-42", "name", "Device", "categoryId", categoryId, "laboratoryId", labId));
+        String created = mvc.perform(post("/api/v1/equipment").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).get("id").asLong();
+        String path = "/api/v1/integrations/equipment";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("X-Integration-Key", "wrong")).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "Bearer " + admin)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/equipment").header("X-Integration-Key", "test-prestalab-key"))
+                .andExpect(status().isUnauthorized());
+        for (String key : List.of("test-prestalab-key", "test-soportelab-key")) {
+            String response = mvc.perform(get(path + "/" + id).header("X-Integration-Key", key))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("INT-42"))
+                    .andExpect(jsonPath("$.category").value("Integration category"))
+                    .andExpect(jsonPath("$.laboratory").value("Integration lab"))
+                    .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                    .andReturn().getResponse().getContentAsString();
+            org.junit.jupiter.api.Assertions.assertEquals(6, json.readTree(response).size());
+            mvc.perform(get(path).param("status", "AVAILABLE").header("X-Integration-Key", key)).andExpect(status().isOk());
+            mvc.perform(get(path + "/999999").header("X-Integration-Key", key)).andExpect(status().isNotFound());
+            mvc.perform(get(path).param("status", "UNKNOWN").header("X-Integration-Key", key)).andExpect(status().isBadRequest());
+            mvc.perform(post(path).header("X-Integration-Key", key)).andExpect(status().isForbidden());
+        }
+        jdbc.update("UPDATE equipment SET status = 'MAINTENANCE' WHERE id = ?", id);
+        String filtered = mvc.perform(get(path).param("status", "AVAILABLE").header("X-Integration-Key", "test-prestalab-key"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        for (JsonNode item : json.readTree(filtered)) {
+            org.junit.jupiter.api.Assertions.assertNotEquals(id, item.get("id").asLong());
+        }
+        String maintenance = mvc.perform(get(path).param("status", "MAINTENANCE").header("X-Integration-Key", "test-prestalab-key"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertTrue(java.util.stream.StreamSupport.stream(json.readTree(maintenance).spliterator(), false)
+                .anyMatch(item -> item.get("id").asLong() == id));
     }
 
 }
