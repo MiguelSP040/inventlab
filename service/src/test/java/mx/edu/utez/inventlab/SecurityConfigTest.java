@@ -59,6 +59,12 @@ class SecurityConfigTest {
     }
 
     @Test
+    void healthEndpointExposesOnlyStatus() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP")).andExpect(jsonPath("$.components").doesNotExist());
+    }
+
+    @Test
     void rejectsMissingInvalidAndIncorrectCredentials() throws Exception {
         mvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized());

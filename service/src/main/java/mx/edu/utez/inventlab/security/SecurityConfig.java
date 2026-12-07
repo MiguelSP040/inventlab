@@ -54,7 +54,7 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users) throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(requests -> requests.requestMatchers("/api/v1/auth/login").permitAll()
+                .authorizeHttpRequests(requests -> requests.requestMatchers("/api/v1/auth/login", "/actuator/health").permitAll()
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasAnyRole("SUPER_ADMIN", "ALMACENISTA")
                         .requestMatchers("/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasRole("SUPER_ADMIN")

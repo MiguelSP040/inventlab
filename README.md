@@ -31,3 +31,9 @@ Las rutas `/api/v1/categories` y `/api/v1/laboratories` permiten consultar a amb
 ## Equipos
 
 `/api/v1/equipment` permite buscar por `search` y filtrar por `categoryId`, `laboratoryId` y `status`. Ambos roles consultan; `SUPER_ADMIN` crea, edita y retira; ambos roles pueden trasladar mediante `PATCH /api/v1/equipment/{id}/location`. El código es inmutable y los equipos se retiran sin eliminarlos. El nivel A aún no sincroniza estados con otras aplicaciones.
+
+## Contenedores y ambientes
+
+Copiar `.env.example` a un archivo privado y sustituir los marcadores por configuración propia del ambiente. El Compose utiliza las redes externas `labconnect-<ambiente>-edge` y `labconnect-<ambiente>-db`, previamente creadas por infraestructura; no publica puertos de las aplicaciones ni crea la base de datos compartida. Para validar sin imprimir secretos: `docker compose -p inventlab-test --env-file <archivo-privado> config --quiet`. Las imágenes se construyen con `docker compose --env-file <archivo-privado> build`.
+
+TEST y PROD requieren bases, usuarios y secretos distintos. Antes de usar EC2 quedan pendientes la configuración de redes, proxy, credenciales y validación de salud y rutas en cada ambiente.

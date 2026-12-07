@@ -8,7 +8,7 @@ export default [
     files: ['**/*.{js,jsx}'],
     languageOptions: {
       ecmaVersion: 'latest',
-      globals: globals.browser,
+      globals: { ...globals.browser, ...globals.node },
       parserOptions: { ecmaFeatures: { jsx: true }, sourceType: 'module' },
     },
     rules: { 'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z]' }] },
