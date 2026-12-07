@@ -12,7 +12,7 @@ Las ramas locales se crean desde el commit inicial. Su publicación, protección
 
 ## Preparación local
 
-Se requieren Java 21, Maven, Node.js compatible con Vite y MySQL 8. Configurar `DB_URL`, `DB_USER` y `DB_PASSWORD` para una base local y un usuario sin privilegios de administrador. En `service/`, ejecutar `mvn verify` y `mvn spring-boot:run`. En `client/`, ejecutar `npm ci`, `npm run lint`, `npm run build` y `npm run dev`.
+Se requieren Java 21, Maven, Node.js compatible con Vite y MySQL 8. Configurar `DB_URL`, `DB_USER` y `DB_PASSWORD` para una base local y un usuario sin privilegios de administrador. En `service/`, ejecutar `mvn verify` y `mvn spring-boot:run`. En `client/`, ejecutar `npm ci`, `npm run lint`, `npm test`, `npm run build` y `npm run dev`. El servidor Vite reenvía `/api` al backend local en el puerto 8080.
 
 El backend ofrece autenticación y administración de categorías, laboratorios y equipos. La configuración de contenedores y la verificación en EC2 están pendientes.
 
@@ -41,3 +41,7 @@ TEST y PROD requieren bases, usuarios y secretos distintos. Antes de usar EC2 qu
 ## Usuarios
 
 `SUPER_ADMIN` puede consultar y crear usuarios en `/api/v1/users`, editar sus datos y cambiar su estado mediante `PATCH /api/v1/users/{id}/status`. No se permite desactivar ni cambiar el rol del último administrador activo. Las contraseñas se guardan con BCrypt y nunca se devuelven en las respuestas.
+
+## Interfaz
+
+La sesión se mantiene solo en memoria. El administrador dispone de usuarios, catálogos y equipos; el almacenista consulta inventario y catálogos y puede trasladar equipos. El dashboard cuenta equipos por categoría y laboratorio a partir de los datos del API.
