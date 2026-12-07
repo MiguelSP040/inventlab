@@ -2,6 +2,8 @@ package mx.edu.utez.inventlab.common;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,6 +16,11 @@ public class ApiErrors {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ErrorBody> validation() {
+        return ResponseEntity.badRequest().body(new ErrorBody("VALIDATION_ERROR", "Datos inválidos"));
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    ResponseEntity<ErrorBody> malformed() {
         return ResponseEntity.badRequest().body(new ErrorBody("VALIDATION_ERROR", "Datos inválidos"));
     }
 

@@ -12,7 +12,7 @@ Las ramas locales se crean desde el commit inicial. Su publicación, protección
 
 ## Preparación local
 
-Se requieren Java 21, Maven, Node.js compatible con Vite y MySQL 8. Configurar `DB_URL`, `DB_USER` y `DB_PASSWORD` para una base local y un usuario sin privilegios de administrador. En `service/`, ejecutar `mvn verify` y `mvn spring-boot:run`. En `client/`, ejecutar `npm ci`, `npm run lint`, `npm test`, `npm run build` y `npm run dev`. El servidor Vite reenvía `/api` al backend local en el puerto 8080.
+Se requieren Java 21, Maven, Node.js compatible con Vite y MySQL 8. Configurar `DB_URL`, `DB_USER` y `DB_PASSWORD` para una base local y un usuario sin privilegios de administrador. En `service/`, ejecutar `mvn verify`, `./test-mysql.sh` para pruebas aisladas con Docker, Python 3 y OpenSSL, y `mvn spring-boot:run`. En `client/`, ejecutar `npm ci`, `npm run lint`, `npm test`, `npm run build` y `npm run dev`. El servidor Vite reenvía `/api` al backend local en el puerto 8080.
 
 El backend ofrece autenticación y administración de categorías, laboratorios y equipos. La configuración de contenedores y la verificación en EC2 están pendientes.
 

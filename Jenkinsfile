@@ -17,7 +17,7 @@ pipeline {
         }
         stage('Backend') {
             steps {
-                dir('service') { sh 'mvn -B -ntp verify' }
+                dir('service') { sh 'mvn -B -ntp verify && ./test-mysql.sh' }
             }
         }
         stage('Frontend') {

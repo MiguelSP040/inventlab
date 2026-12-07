@@ -1,6 +1,7 @@
 package mx.edu.utez.inventlab.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.crypto.spec.SecretKeySpec;
@@ -54,7 +55,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users) throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(requests -> requests.requestMatchers("/api/v1/auth/login", "/actuator/health").permitAll()
+                .authorizeHttpRequests(requests -> requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/api/v1/auth/login", "/actuator/health").permitAll()
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasAnyRole("SUPER_ADMIN", "ALMACENISTA")
                         .requestMatchers("/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasRole("SUPER_ADMIN")
