@@ -22,7 +22,7 @@ Se usa Spring Boot 3.5.16 por decisión explícita del responsable; la línea 3.
 
 Configurar `JWT_SECRET` con al menos 32 bytes aleatorios y diferentes por ambiente, además de `JWT_ISSUER` y `JWT_AUDIENCE`. Para inicializar una base vacía, proporcionar temporalmente `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD` (al menos 12 caracteres y como máximo 72 bytes UTF-8); el servicio crea un único usuario `SUPER_ADMIN` solo si aún no existen usuarios. Retirar ambas variables después del primer arranque. No se reemplazan contraseñas en arranques posteriores. Ejecutar la inicialización con una sola instancia.
 
-`POST /api/v1/auth/login` recibe `username` y `password`; `GET /api/v1/auth/me` requiere el token Bearer. Los tokens duran 30 minutos y se comprueba la vigencia del usuario en cada solicitud. La administración de usuarios y las demás rutas están pendientes.
+`POST /api/v1/auth/login` recibe `username` y `password`; `GET /api/v1/auth/me` requiere el token Bearer. Los tokens duran 30 minutos y se comprueba la vigencia del usuario en cada solicitud. La administración de usuarios está restringida a `SUPER_ADMIN`.
 
 ## Catálogos
 
@@ -37,3 +37,7 @@ Las rutas `/api/v1/categories` y `/api/v1/laboratories` permiten consultar a amb
 Copiar `.env.example` a un archivo privado y sustituir los marcadores por configuración propia del ambiente. El Compose utiliza las redes externas `labconnect-<ambiente>-edge` y `labconnect-<ambiente>-db`, previamente creadas por infraestructura; no publica puertos de las aplicaciones ni crea la base de datos compartida. Para validar sin imprimir secretos: `docker compose -p inventlab-test --env-file <archivo-privado> config --quiet`. Las imágenes se construyen con `docker compose --env-file <archivo-privado> build`.
 
 TEST y PROD requieren bases, usuarios y secretos distintos. Antes de usar EC2 quedan pendientes la configuración de redes, proxy, credenciales y validación de salud y rutas en cada ambiente.
+
+## Usuarios
+
+`SUPER_ADMIN` puede consultar y crear usuarios en `/api/v1/users`, editar sus datos y cambiar su estado mediante `PATCH /api/v1/users/{id}/status`. No se permite desactivar ni cambiar el rol del último administrador activo. Las contraseñas se guardan con BCrypt y nunca se devuelven en las respuestas.

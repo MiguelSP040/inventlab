@@ -53,7 +53,7 @@ class SecurityConfigTest {
         String token = response.get("accessToken").asText();
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("admin"));
-        mvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/unimplemented").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
         users.deleteAll();
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }
@@ -200,6 +200,32 @@ class SecurityConfigTest {
         mvc.perform(patch("/api/v1/equipment/" + id + "/location").header("Authorization", "Bearer " + operator)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"laboratoryId\":" + firstLab + "}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void userManagementEnforcesRolesAndProtectsLastAdministrator() throws Exception {
+        users.save(new User("storekeeper", passwords.encode("test-password-123"), Role.ALMACENISTA));
+        String admin = loginToken("admin");
+        String operator = loginToken("storekeeper");
+        mvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + operator)).andExpect(status().isForbidden());
+        long adminId = users.findByUsername("admin").orElseThrow().getId();
+        mvc.perform(patch("/api/v1/users/" + adminId + "/status").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}")).andExpect(status().isConflict());
+        mvc.perform(patch("/api/v1/users/" + adminId).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ALMACENISTA\"}")).andExpect(status().isConflict());
+        String created = mvc.perform(post("/api/v1/users").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"newadmin\",\"password\":\"another-password\",\"role\":\"SUPER_ADMIN\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).get("id").asLong();
+        mvc.perform(post("/api/v1/users").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"newadmin\",\"password\":\"another-password\",\"role\":\"SUPER_ADMIN\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(patch("/api/v1/users/" + id + "/status").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        mvc.perform(patch("/api/v1/users/" + adminId + "/status").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}")).andExpect(status().isConflict());
     }
 
 }

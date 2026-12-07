@@ -58,6 +58,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasAnyRole("SUPER_ADMIN", "ALMACENISTA")
                         .requestMatchers("/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/v1/users", "/api/v1/users/*", "/api/v1/users/*/status").hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/equipment", "/api/v1/equipment/*").hasAnyRole("SUPER_ADMIN", "ALMACENISTA")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/equipment/*/location").hasAnyRole("SUPER_ADMIN", "ALMACENISTA")
                         .requestMatchers("/api/v1/equipment", "/api/v1/equipment/*").hasRole("SUPER_ADMIN")
