@@ -53,7 +53,7 @@ class SecurityConfigTest {
         String token = response.get("accessToken").asText();
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("admin"));
-        mvc.perform(get("/api/v1/equipment").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
         users.deleteAll();
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }
@@ -144,6 +144,56 @@ class SecurityConfigTest {
                 .content(json.writeValueAsString(java.util.Map.of("username", username, "password", "test-password-123"))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return json.readTree(body).get("accessToken").asText();
+    }
+
+    @Test
+    void equipmentValidatesCatalogsRolesAndRetirement() throws Exception {
+        users.save(new User("transfer", passwords.encode("test-password-123"), Role.ALMACENISTA));
+        String admin = loginToken("admin");
+        String operator = loginToken("transfer");
+        String category = mvc.perform(post("/api/v1/categories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Herramientas\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String lab1 = mvc.perform(post("/api/v1/laboratories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Lab X\",\"location\":\"X\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String lab2 = mvc.perform(post("/api/v1/laboratories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Lab Y\",\"location\":\"Y\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long categoryId = json.readTree(category).get("id").asLong();
+        long firstLab = json.readTree(lab1).get("id").asLong();
+        long secondLab = json.readTree(lab2).get("id").asLong();
+        String request = json.writeValueAsString(java.util.Map.of("code", "EQ-123", "name", "Multimetro", "categoryId", categoryId, "laboratoryId", firstLab));
+        mvc.perform(post("/api/v1/equipment").header("Authorization", "Bearer " + operator)
+                .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isForbidden());
+        String created = mvc.perform(post("/api/v1/equipment").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("AVAILABLE")).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).get("id").asLong();
+        mvc.perform(post("/api/v1/equipment").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/equipment").header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"EQ-999\",\"name\":\"X\",\"categoryId\":999999,\"laboratoryId\":" + firstLab + "}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/equipment").param("search", "EQ-123").param("laboratoryId", Long.toString(firstLab))
+                .header("Authorization", "Bearer " + operator)).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+        mvc.perform(patch("/api/v1/equipment/" + id).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"CHANGED\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/v1/equipment/" + id + "/location").header("Authorization", "Bearer " + operator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"laboratoryId\":" + secondLab + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.laboratoryId").value(secondLab));
+        jdbc.update("UPDATE equipment SET status = 'LOANED' WHERE id = ?", id);
+        mvc.perform(delete("/api/v1/equipment/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
+        jdbc.update("UPDATE equipment SET status = 'AVAILABLE' WHERE id = ?", id);
+        mvc.perform(delete("/api/v1/equipment/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/equipment/" + id).header("Authorization", "Bearer " + operator))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RETIRED"));
+        mvc.perform(patch("/api/v1/equipment/" + id + "/location").header("Authorization", "Bearer " + operator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"laboratoryId\":" + firstLab + "}"))
+                .andExpect(status().isConflict());
     }
 
 }

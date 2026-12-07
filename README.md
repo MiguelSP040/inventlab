@@ -14,7 +14,7 @@ Las ramas locales se crean desde el commit inicial. Su publicación, protección
 
 Se requieren Java 21, Maven, Node.js compatible con Vite y MySQL 8. Configurar `DB_URL`, `DB_USER` y `DB_PASSWORD` para una base local y un usuario sin privilegios de administrador. En `service/`, ejecutar `mvn verify` y `mvn spring-boot:run`. En `client/`, ejecutar `npm ci`, `npm run lint`, `npm run build` y `npm run dev`.
 
-El backend ofrece autenticación y catálogos de categorías y laboratorios. El módulo de equipos está pendiente. La configuración de contenedores y la verificación en EC2 están pendientes.
+El backend ofrece autenticación y administración de categorías, laboratorios y equipos. La configuración de contenedores y la verificación en EC2 están pendientes.
 
 Se usa Spring Boot 3.5.16 por decisión explícita del responsable; la línea 3.5 ya terminó su soporte abierto. Debe acordarse una actualización antes de depender de ella para producción.
 
@@ -27,3 +27,7 @@ Configurar `JWT_SECRET` con al menos 32 bytes aleatorios y diferentes por ambien
 ## Catálogos
 
 Las rutas `/api/v1/categories` y `/api/v1/laboratories` permiten consultar a ambos roles. Solo `SUPER_ADMIN` puede crear, editar o desactivar registros; DELETE los desactiva sin eliminarlos. Los nombres duplicados se rechazan con 409.
+
+## Equipos
+
+`/api/v1/equipment` permite buscar por `search` y filtrar por `categoryId`, `laboratoryId` y `status`. Ambos roles consultan; `SUPER_ADMIN` crea, edita y retira; ambos roles pueden trasladar mediante `PATCH /api/v1/equipment/{id}/location`. El código es inmutable y los equipos se retiran sin eliminarlos. El nivel A aún no sincroniza estados con otras aplicaciones.
