@@ -9,6 +9,8 @@ WORK_PLAN.md
 .env
 .env.*
 !.env.example
+!.env.test.example
+!.env.prod.example
 *.pem
 *.key
 node_modules/

@@ -8,7 +8,7 @@ El servicio ofrece la API interna de lectura de nivel A. La sincronización de e
 
 `main` conserva el commit inicial. El desarrollo se realiza en `develop` o en ramas cortas creadas desde ella. Los cambios se revisan mediante pull requests; la promoción sigue `develop` → `test` → `prod`, también mediante pull requests. No se hacen pushes directos a `test` ni `prod`.
 
-Las ramas locales se crean desde el commit inicial. Su publicación, protección y los webhooks están pendientes de coordinación y configuración en GitHub.
+Las ramas `main`, `develop`, `test` y `prod` están publicadas. La protección de ramas y los webhooks requieren verificación en GitHub.
 
 ## Preparación local
 
@@ -34,7 +34,7 @@ Las rutas `/api/v1/categories` y `/api/v1/laboratories` permiten consultar a amb
 
 ## Contenedores y ambientes
 
-Copiar `.env.example` a un archivo privado y sustituir los marcadores por configuración propia del ambiente. El Compose utiliza las redes externas `labconnect-<ambiente>-edge` y `labconnect-<ambiente>-db`, previamente creadas por infraestructura; no publica puertos de las aplicaciones ni crea la base de datos compartida. Para validar sin imprimir secretos: `docker compose -p inventlab-test --env-file <archivo-privado> config --quiet`. Las imágenes se construyen con `docker compose --env-file <archivo-privado> build`.
+Copiar `.env.test.example` o `.env.prod.example` a un archivo privado y proporcionar las contraseñas y claves reales del ambiente. `.env.example` equivale al ejemplo TEST. El Compose utiliza las redes externas `labconnect-<ambiente>-edge` y `labconnect-<ambiente>-db`, previamente creadas por infraestructura; no publica puertos de las aplicaciones ni crea la base de datos compartida. Para validar sin imprimir secretos: `docker compose -p inventlab-test --env-file <archivo-privado> config --quiet`. Las imágenes se construyen con `docker compose --env-file <archivo-privado> build`.
 
 TEST y PROD requieren bases, usuarios y secretos distintos. Antes de usar EC2 quedan pendientes la configuración de redes, proxy, credenciales y validación de salud y rutas en cada ambiente.
 
