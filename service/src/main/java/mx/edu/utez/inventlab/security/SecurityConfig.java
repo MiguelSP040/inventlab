@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 public class SecurityConfig {
@@ -54,7 +55,10 @@ public class SecurityConfig {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests.requestMatchers("/api/v1/auth/login").permitAll()
-                        .requestMatchers("/api/v1/auth/me").authenticated().anyRequest().denyAll())
+                        .requestMatchers("/api/v1/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasAnyRole("SUPER_ADMIN", "ALMACENISTA")
+                        .requestMatchers("/api/v1/categories", "/api/v1/categories/*", "/api/v1/laboratories", "/api/v1/laboratories/*").hasRole("SUPER_ADMIN")
+                        .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {
                     response.setStatus(401);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);

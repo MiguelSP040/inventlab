@@ -1,6 +1,7 @@
 package mx.edu.utez.inventlab.common;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,6 +15,11 @@ public class ApiErrors {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ErrorBody> validation() {
         return ResponseEntity.badRequest().body(new ErrorBody("VALIDATION_ERROR", "Datos inválidos"));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ErrorBody> conflict() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorBody("CONFLICT", "El registro ya existe o no se puede modificar"));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

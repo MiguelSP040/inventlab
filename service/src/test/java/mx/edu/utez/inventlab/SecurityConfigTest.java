@@ -96,4 +96,54 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void catalogsEnforceRolesValidationUniquenessAndLogicalDeletion() throws Exception {
+        users.save(new User("almacen", passwords.encode("test-password-123"), Role.ALMACENISTA));
+        String admin = loginToken("admin");
+        String storekeeper = loginToken("almacen");
+        mvc.perform(get("/api/v1/categories")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/categories").header("Authorization", "Bearer " + storekeeper)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Computo\"}"))
+                .andExpect(status().isForbidden());
+        String category = mvc.perform(post("/api/v1/categories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Computo\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long categoryId = json.readTree(category).get("id").asLong();
+        mvc.perform(post("/api/v1/categories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Computo\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/categories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/categories/" + categoryId).header("Authorization", "Bearer " + storekeeper))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        mvc.perform(patch("/api/v1/categories/" + categoryId).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Electronica\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Electronica"));
+        mvc.perform(delete("/api/v1/categories/" + categoryId).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/categories/" + categoryId).header("Authorization", "Bearer " + storekeeper))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        String laboratory = mvc.perform(post("/api/v1/laboratories").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Lab A\",\"location\":\"Edificio A\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long laboratoryId = json.readTree(laboratory).get("id").asLong();
+        mvc.perform(patch("/api/v1/laboratories/" + laboratoryId).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"location\":\"Edificio B\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.location").value("Edificio B"));
+        mvc.perform(delete("/api/v1/laboratories/" + laboratoryId).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/laboratories/" + laboratoryId).header("Authorization", "Bearer " + storekeeper))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        mvc.perform(get("/api/v1/laboratories/999999").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNotFound());
+    }
+
+    private String loginToken(String username) throws Exception {
+        String body = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.Map.of("username", username, "password", "test-password-123"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(body).get("accessToken").asText();
+    }
+
 }
