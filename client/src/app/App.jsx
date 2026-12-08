@@ -100,7 +100,7 @@ function Login({ onLogin }) {
     const form = new FormData(event.currentTarget)
     try { await onLogin(form.get('username'), form.get('password')) } catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
   }
-  return <main className="login-page"><section className="login-card"><p className="eyebrow">LABCONNECT</p><h1>InventLab</h1><p>Accede para administrar el inventario de tus laboratorios.</p>
+  return <main className="login-page"><section className="login-card"><p className="eyebrow">LABCONNECT</p><h1>InventLab</h1>
     <form onSubmit={submit}><label>Usuario<input name="username" autoComplete="username" required maxLength={100} /></label>
       <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
       {error && <p className="error-text" role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy ? 'Ingresando…' : 'Iniciar sesión'}</button>
