@@ -7,6 +7,12 @@ services:
         VITE_BASE_PATH: ${VITE_BASE_PATH:?required}
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?required}
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
     networks:
       edge:
         aliases:
