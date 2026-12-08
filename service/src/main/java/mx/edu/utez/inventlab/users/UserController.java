@@ -24,8 +24,8 @@ public class UserController {
     @PatchMapping("/{id}/status")
     public View status(@PathVariable Long id, @Valid @RequestBody StatusRequest request) { return service.setStatus(id, request.active()); }
 
-    public record CreateRequest(@NotBlank @Size(max = 100) String username, @NotBlank @Size(min = 12, max = 72) String password, @NotNull Role role) {}
-    public record UpdateRequest(@Size(min = 1, max = 100) String username, @Size(min = 12, max = 72) String password, Role role) {}
+    public record CreateRequest(@NotBlank @Size(max = 100) String username, @NotBlank @Size(min = 10, max = 72) String password, @NotNull Role role) {}
+    public record UpdateRequest(@Size(min = 1, max = 100) String username, @Size(min = 10, max = 72) String password, Role role) {}
     public record StatusRequest(@NotNull Boolean active) {}
     public record View(Long id, String username, Role role, boolean active) {
         static View from(User user) { return new View(user.getId(), user.getUsername(), user.getRole(), user.isActive()); }
