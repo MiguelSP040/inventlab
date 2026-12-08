@@ -68,7 +68,7 @@ export default function App() {
   const shared = { data, request, refresh, admin }
   return <div className="shell">
     <aside className="sidebar">
-      <div><p className="eyebrow">LABCONNECT</p><h1>InventLab</h1><p className="muted">Inventario de laboratorio</p></div>
+      <div><p className="eyebrow">LABCONNECT</p><h1>InventLab</h1><p className="muted">Inventario de laboratorios</p></div>
       <nav aria-label="Navegación principal">
         <NavLink end to="/">Resumen</NavLink><NavLink to="/equipment">Equipos</NavLink>
         <NavLink to="/categories">Categorías</NavLink><NavLink to="/laboratories">Laboratorios</NavLink>
