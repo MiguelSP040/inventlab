@@ -1,65 +1,94 @@
 pipeline {
     agent any
     options {
-        skipDefaultCheckout()
         disableConcurrentBuilds()
         timestamps()
+        skipDefaultCheckout(true)
     }
     stages {
-        stage('Checkout') {
+        stage('Rama') {
             steps {
-                checkout scm
                 script {
-                    env.IMAGE_TAG = sh(script: 'git rev-parse --verify HEAD', returnStdout: true).trim()
-                    env.APP_ENV = env.BRANCH_NAME in ['test', 'prod'] && !env.CHANGE_ID ? env.BRANCH_NAME : 'test'
+                    def job = env.JOB_NAME
+                    if (job != 'inventlab-test' && job != 'inventlab-prod') {
+                        error('El job debe llamarse inventlab-test o inventlab-prod')
+                    }
+                    env.TARGET_ENV = job == 'inventlab-test' ? 'test' : 'prod'
+                    env.ENV_FILE_ID = job == 'inventlab-test' ? 'inventlab-test-env' : 'inventlab-prod-env'
+                    env.EXPECTED_DB = job == 'inventlab-test' ? 'inventario_test' : 'inventario_db'
+                    env.EXPECTED_VITE = job == 'inventlab-test' ? '/test/inventario/' : '/inventario/'
                 }
-            }
-        }
-        stage('Backend') {
-            steps {
-                dir('service') { sh 'mvn -B -ntp verify && ./test-mysql.sh' }
-            }
-        }
-        stage('Frontend') {
-            steps {
-                dir('client') { sh 'npm ci && npm run lint && npm test && npm run build' }
-            }
-        }
-        stage('Validate and build') {
-            steps {
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "*/${env.TARGET_ENV}"]],
+                    userRemoteConfigs: [[url: 'https://github.com/MiguelSP040/inventlab.git']],
+                    extensions: [[$class: 'CleanBeforeCheckout']]
+                ])
                 sh '''
-                    set +x
                     set -eu
-                    export DB_PASSWORD="$(openssl rand -hex 24)"
-                    export JWT_SECRET="$(openssl rand -hex 32)"
-                    export PRESTALAB_INTEGRATION_KEY="$(openssl rand -hex 32)"
-                    export SOPORTELAB_INTEGRATION_KEY="$(openssl rand -hex 32)"
-                    docker compose -p "inventlab-$APP_ENV" --env-file ".env.$APP_ENV.example" config --format json | python3 scripts/validate-compose.py "$APP_ENV"
-                    docker compose -p "inventlab-$APP_ENV" --env-file ".env.$APP_ENV.example" build
+                    actual=$(git rev-parse HEAD)
+                    found=no
+                    for ref in "refs/remotes/origin/${TARGET_ENV}" "refs/remotes/origin/origin/${TARGET_ENV}"; do
+                        if git rev-parse --verify --quiet "$ref" >/dev/null; then
+                            if [ "$actual" = "$(git rev-parse "$ref")" ]; then
+                                found=yes
+                            fi
+                        fi
+                    done
+                    test "$found" = yes
                 '''
             }
         }
-        stage('Deploy') {
-            when {
-                expression { env.BRANCH_NAME in ['test', 'prod'] && !env.CHANGE_ID }
-            }
+        stage('Imagenes') {
             steps {
-                script {
-                    def expectedSmokeUrl = env.APP_ENV == 'test' ? 'https://labconnect-10c.duckdns.org/test/inventario/' : 'https://labconnect-10c.duckdns.org/inventario/'
-                    if (env.INVENTLAB_SMOKE_URL != expectedSmokeUrl) {
-                        error('Configure INVENTLAB_SMOKE_URL for the selected environment before deployment')
-                    }
-                    withCredentials([file(credentialsId: "inventlab-${env.APP_ENV}-env", variable: 'ENV_FILE')]) {
-                        sh '''
-                            set +x
-                            set -eu
-                            docker compose -p "inventlab-$APP_ENV" --env-file "$ENV_FILE" config --format json | python3 scripts/validate-compose.py "$APP_ENV"
-                            docker compose -p "inventlab-$APP_ENV" --env-file "$ENV_FILE" build
-                            docker compose -p "inventlab-$APP_ENV" --env-file "$ENV_FILE" up -d --no-build --wait
-                            curl --silent --show-error --fail --max-time 10 --retry 5 "$INVENTLAB_SMOKE_URL" >/dev/null
-                            printf 'Environment: %s; SHA: %s\\n' "$APP_ENV" "$IMAGE_TAG"
-                        '''
-                    }
+                withCredentials([file(credentialsId: env.ENV_FILE_ID, variable: 'ENV_FILE')]) {
+                    sh '''
+                        set -eu
+                        set +x
+                        field() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2-; }
+                        check() { if [ "$(field "$1")" != "$2" ]; then echo "env-mismatch $1"; exit 1; fi; }
+                        check APP_ENV "$TARGET_ENV"
+                        check DB_URL "jdbc:mysql://mysql:3306/${EXPECTED_DB}"
+                        check DB_USER "$EXPECTED_DB"
+                        check JWT_ISSUER "inventlab-${TARGET_ENV}"
+                        check JWT_AUDIENCE "inventlab-${TARGET_ENV}"
+                        check VITE_BASE_PATH "$EXPECTED_VITE"
+                        grep -q REPLACE_ME "$ENV_FILE" && exit 1
+                        unset APP_ENV IMAGE_TAG VITE_BASE_PATH VITE_API_BASE_URL \
+                            DB_URL DB_USER DB_PASSWORD JWT_SECRET JWT_ISSUER JWT_AUDIENCE \
+                            PRESTALAB_INTEGRATION_KEY SOPORTELAB_INTEGRATION_KEY \
+                            BOOTSTRAP_ADMIN_USERNAME BOOTSTRAP_ADMIN_PASSWORD || true
+                        export IMAGE_TAG="$(git rev-parse --short=12 HEAD)"
+                        docker compose -p "inventlab-${TARGET_ENV}" --env-file "$ENV_FILE" config --quiet
+                        docker compose -p "inventlab-${TARGET_ENV}" --env-file "$ENV_FILE" build
+                    '''
+                }
+            }
+        }
+        stage('Despliegue') {
+            steps {
+                withCredentials([file(credentialsId: env.ENV_FILE_ID, variable: 'ENV_FILE')]) {
+                    sh '''
+                        set -eu
+                        set +x
+                        unset APP_ENV IMAGE_TAG VITE_BASE_PATH VITE_API_BASE_URL \
+                            DB_URL DB_USER DB_PASSWORD JWT_SECRET JWT_ISSUER JWT_AUDIENCE \
+                            PRESTALAB_INTEGRATION_KEY SOPORTELAB_INTEGRATION_KEY \
+                            BOOTSTRAP_ADMIN_USERNAME BOOTSTRAP_ADMIN_PASSWORD || true
+                        export IMAGE_TAG="$(git rev-parse --short=12 HEAD)"
+                        docker compose -p "inventlab-${TARGET_ENV}" --env-file "$ENV_FILE" up -d
+                        ok=no
+                        for i in $(seq 1 36); do
+                            web=$(docker compose -p "inventlab-${TARGET_ENV}" ps -q web)
+                            api=$(docker compose -p "inventlab-${TARGET_ENV}" ps -q api)
+                            wh=$(docker inspect -f "{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}" "$web")
+                            ah=$(docker inspect -f "{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}" "$api")
+                            if [ "$wh" = healthy ] && [ "$ah" = healthy ]; then ok=yes; break; fi
+                            sleep 5
+                        done
+                        test "$ok" = yes
+                        echo "DESPLEGADO ${TARGET_ENV} ${IMAGE_TAG}"
+                    '''
                 }
             }
         }

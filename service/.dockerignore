@@ -1,4 +1,6 @@
 target
+src/test
+.git
 .env
 .env.*
 *.pem
